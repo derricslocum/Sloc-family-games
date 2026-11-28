@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Family Games">
+<meta name="theme-color" content="#1d2330">
+<title>Family Games: Tic-Tac-Toe & Rock Paper Scissors</title>
+<style>
+[hidden]{display:none!important}
+body{font-family:system-ui,-apple-system,sans-serif;margin:0;background:#1d2330;color:#f4f1ea;display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:env(safe-area-inset-top) 16px 24px;box-sizing:border-box}
+h1{font-size:1.6rem;margin:16px 0 8px}
+h2{font-size:1.2rem;margin:4px 0 6px}
+.panel{background:#2b3446;border-radius:14px;padding:16px;width:min(90vw,360px);box-sizing:border-box;display:flex;flex-direction:column;gap:10px}
+label{display:flex;flex-direction:column;gap:4px;font-size:.9rem}
+input,select{font-size:1rem;padding:10px;border-radius:8px;border:1px solid #4a5468;background:#1d2330;color:#f4f1ea}
+button{font-size:1rem;padding:10px 14px;border-radius:10px;border:none;cursor:pointer;color:#f4f1ea;background:#3c4860}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:#f2b24b;color:#1d2330;font-weight:600}
+button.ghost{background:transparent;border:1px solid #4a5468}
+.note{font-size:.85rem;opacity:.75;text-align:center;margin:4px 0;word-break:break-all}
+.tabs{display:flex;gap:6px;margin:4px 0 10px}
+.tab{background:#2b3446;border:1px solid #4a5468}
+.tab.on{background:#f2b24b;color:#1d2330;font-weight:600}
+#scores{font-variant-numeric:tabular-nums;margin:6px 0;opacity:.9}
+#status{min-height:1.5em;margin:4px 0 12px;font-size:1.1rem;text-align:center}
+#board{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:min(90vw,360px);aspect-ratio:1;box-sizing:border-box}
+.cell{background:#2b3446;border:none;border-radius:12px;font-size:clamp(2.5rem,14vw,4.2rem);font-weight:700;color:#f4f1ea;display:flex;align-items:center;justify-content:center;padding:0}
+.cell:disabled{cursor:default}
+.cell.X{color:#f2b24b}
+.cell.O{color:#6fd0c4}
+.cell.win{background:#4c6b3a}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+#game{display:flex;flex-direction:column;align-items:center;width:100%}
+#tttView,#rpsView{display:flex;flex-direction:column;align-items:center;width:100%}
+#rpsScore{opacity:.85;font-variant-numeric:tabular-nums;text-align:center}
+#arena{display:flex;align-items:center;gap:14px;justify-content:center;margin:10px 0;min-height:110px}
+.hand{font-size:64px;width:96px;text-align:center;display:inline-block}
+.hand.shake{animation:shake .5s ease-in-out infinite}
+.hand.pop{animation:pop .45s ease-out}
+.vs{opacity:.6;font-weight:700}
+.pick{font-size:40px;width:84px;height:84px;padding:0;border-radius:16px;background:#2b3446;border:1px solid #4a5468}
+#rpsStatus{min-height:1.5em;text-align:center;margin:8px 0;font-size:1rem}
+@keyframes shake{0%,100%{transform:translateX(0) rotate(0)}25%{transform:translateX(-6px) rotate(-6deg)}75%{transform:translateX(6px) rotate(6deg)}}
+@keyframes pop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.25);opacity:1}100%{transform:scale(1)}}
+</style>
+</head>
+<body>
+<h1>Family Games</h1>
+
+<div id="lobby" class="panel">
+  <label>Your name <input id="name" maxlength="12" placeholder="e.g. Dad"></label>
+  <label>Family room code <input id="code" maxlength="20" value="family"></label>
+  <label>Computer level <select id="level"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard (unbeatable)</option></select></label>
+  <button id="joinBtn" class="primary">Join room</button>
+  <button id="cpuBtn" class="ghost">Play vs computer</button>
+  <p class="note" id="lobbyNote">Everyone types the same room code and joins from their own device. Two players take X and O; anyone else watches. Each game starts with rock, paper, scissors to decide who goes first.</p>
+</div>
+
+<div id="game" hidden>
+  <div class="tabs">
+    <button id="gTtt" class="tab">Tic-Tac-Toe</button>
+    <button id="gRps" class="tab">Rock Paper Scissors</button>
+  </div>
+
+  <div id="tttView">
+    <div id="scores"></div>
+    <div id="status"></div>
+    <div id="board"></div>
+    <div class="row"><button id="again" class="primary">New game</button></div>
+  </div>
+
+  <div id="rpsView" hidden>
+    <h2 id="rpsTitle"></h2>
+    <div id="rpsScore"></div>
+    <div id="arena">
+      <div class="hand" id="handMe">❔</div>
+      <div class="vs">vs</div>
+      <div class="hand" id="handThem">❔</div>
+    </div>
+    <div id="rpsStatus"></div>
+    <div class="row" id="rpsButtons">
+      <button class="pick" data-p="rock" title="Rock">✊</button>
+      <button class="pick" data-p="paper" title="Paper">✋</button>
+      <button class="pick" data-p="scissors" title="Scissors">✌️</button>
+    </div>
+    <div class="row"><button id="nextRound" class="primary" hidden>Next round</button></div>
+  </div>
+
+  <div class="row">
+    <button id="copy" class="ghost">Copy invite link</button>
+    <button id="leave" class="ghost">Leave</button>
+  </div>
+  <p class="note" id="who"></p>
+  <p class="note" id="invite"></p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// Public (publishable) key for the personal Supabase project. Safe to include in the page.
+const SB_URL = 'https://ghtmzrvuzzxrjedqscpv.supabase.co';
+const SB_KEY = 'sb_publishable_sihRSzQWiR8kAMY0lyOlkg_MvZ3FJKX';
+
+const $ = id => document.getElementById(id);
+const WIN = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const RPS = ['rock','paper','scissors'];
+const EMO = {rock:'✊', paper:'✋', scissors:'✌️'};
+const BEATS = {rock:'scissors', paper:'rock', scissors:'paper'};
+const fresh = (starter='X') => ({board:Array(9).fill(''), turn:starter, starter, seq:0, gen:0, phase:'play', done:false, winLine:[], scores:{X:0,O:0,draw:0}});
+const other = m => m === 'X' ? 'O' : 'X';
+
+let st = fresh(), mode = null, myMark = null, roomCode = '', myName = '';
+let sb = null, chan = null, heartbeat = null, writeChain = Promise.resolve();
+let opponentHere = false, oppRps = null, game = 'ttt', rpsMatch = null, rpsNote = '';
+const rand = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2,'0')).join('');
+let myId = null;
+try {
+  myId = sessionStorage.getItem('fg-id');
+  if (!myId){ myId = rand().slice(0, 12); sessionStorage.setItem('fg-id', myId); }
+} catch (e) { myId = rand().slice(0, 12); }
+
+async function sha(s){
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2,'0')).join('');
+}
+
+// ---------- tic-tac-toe ----------
+function winnerOf(b){
+  for (const l of WIN){ const [a,c,d] = l; if (b[a] && b[a] === b[c] && b[a] === b[d]) return {mark:b[a], line:l}; }
+  if (b.every(Boolean)) return {mark:'draw', line:[]};
+  return null;
+}
+function applyMove(s, i, mark){
+  if (s.phase !== 'play' || s.done || s.board[i] || s.turn !== mark) return null;
+  const board = s.board.slice(); board[i] = mark;
+  const w = winnerOf(board);
+  const scores = {...s.scores};
+  if (w) scores[w.mark]++;
+  return {...s, board, turn: w ? s.turn : other(mark), seq: s.seq + 1, done: !!w, winLine: w ? w.line : [], scores};
+}
+function newGame(s){ return {...fresh(), gen: s.gen + 1, phase: 'decider', seq: s.seq + 1, scores: s.scores}; }
+function minimax(b, turn, depth){
+  const w = winnerOf(b);
+  if (w) return w.mark === 'draw' ? 0 : (w.mark === 'O' ? 10 - depth : depth - 10);
+  let best = turn === 'O' ? -Infinity : Infinity;
+  for (let i = 0; i < 9; i++){
+    if (b[i]) continue;
+    b[i] = turn;
+    const s = minimax(b, other(turn), depth + 1);
+    b[i] = '';
+    best = turn === 'O' ? Math.max(best, s) : Math.min(best, s);
+  }
+  return best;
+}
+function cpuMove(){
+  if (mode !== 'cpu' || st.phase !== 'play' || st.done || st.turn !== 'O') return;
+  const open = [...Array(9).keys()].filter(i => !st.board[i]);
+  const randomChance = {easy:0.7, medium:0.35, hard:0}[$('level').value] ?? 0;
+  if (Math.random() < randomChance){ st = applyMove(st, open[Math.floor(Math.random() * open.length)], 'O'); afterChange(); return; }
+  let bi = -1, bs = -Infinity;
+  for (const i of open){
+    const b = st.board.slice(); b[i] = 'O';
+    const s = minimax(b, 'X', 1);
+    if (s > bs){ bs = s; bi = i; }
+  }
+  st = applyMove(st, bi, 'O');
+  afterChange();
+}
+function myTurn(){
+  if (st.phase !== 'play') return false;
+  return mode === 'cpu' ? st.turn === 'X' : !!(myMark && st.turn === myMark);
+}
+function play(i){
+  if (st.phase !== 'play' || st.done || st.board[i]) return;
+  if (mode === 'cpu'){ const n = applyMove(st, i, 'X'); if (!n) return; st = n; afterChange(); return; }
+  if (mode === 'room' && myMark){ const n = applyMove(st, i, myMark); if (!n) return; st = n; publishPresence(); afterChange(); }
+}
+function afterChange(){
+  render();
+  if (mode === 'cpu' && st.phase === 'play' && !st.done && st.turn === 'O') setTimeout(cpuMove, 500);
+}
+function finishDecider(w){
+  st = {...fresh(w), gen: st.gen, phase: 'play', seq: st.seq + 1, scores: st.scores};
+  publishPresence();
+  afterChange();
+}
+
+// ---------- rock paper scissors (commit, then reveal) ----------
+function newMatch(key, kind){
+  return {key, kind, round:1, rounds:{}, myPick:null, salt:null, myCommit:null, myReveal:null, cpu: mode === 'cpu', done:false, verifying:false};
+}
+function startDecider(key){ rpsMatch = newMatch(key, 'decider'); publishPresence(); render(); }
+function startFree(){
+  game = 'rps';
+  if (!rpsMatch || rpsMatch.kind !== 'free') rpsMatch = newMatch('free', 'free');
+  publishPresence(); render();
+}
+function roundWinner(res){
+  if (!res || res.X === res.O) return null;
+  return BEATS[res.X] === res.O ? 'X' : 'O';
+}
+function tally(rounds){
+  const t = {X:0, O:0, tie:0};
+  for (const r of Object.values(rounds)) t[roundWinner(r) || 'tie']++;
+  return t;
+}
+function rpsPublic(){
+  if (!rpsMatch || rpsMatch.cpu) return null;
+  return {key: rpsMatch.key, round: rpsMatch.round, commit: rpsMatch.myCommit, reveal: rpsMatch.myReveal};
+}
+function oppLocked(){
+  return !!(oppRps && rpsMatch && oppRps.key === rpsMatch.key && oppRps.round === rpsMatch.round && oppRps.commit);
+}
+async function pickRps(p){
+  if (!rpsMatch || rpsMatch.done || rpsMatch.myPick) return;
+  if (!rpsMatch.cpu && !myMark) return;
+  const r = rpsMatch.round;
+  rpsMatch.myPick = p;
+  if (rpsMatch.cpu){
+    const cp = RPS[Math.floor(Math.random() * 3)];
+    render();
+    setTimeout(() => {
+      if (!rpsMatch || rpsMatch.round !== r || rpsMatch.rounds[r]) return;
+      rpsMatch.rounds[r] = {X: p, O: cp};
+      resolveRound();
+    }, 900);
+    return;
+  }
+  rpsMatch.salt = rand();
+  rpsMatch.myCommit = await sha(p + ':' + rpsMatch.salt);
+  publishPresence(); render(); tryReveal();
+}
+function tryReveal(){
+  if (!rpsMatch || rpsMatch.cpu || !rpsMatch.myCommit || rpsMatch.myReveal) return;
+  if (!oppRps || oppRps.key !== rpsMatch.key || oppRps.round !== rpsMatch.round || !oppRps.commit) return;
+  rpsMatch.myReveal = {pick: rpsMatch.myPick, salt: rpsMatch.salt};
+  publishPresence(); checkOpp();
+}
+async function checkOpp(){
+  if (!rpsMatch || rpsMatch.cpu || !rpsMatch.myReveal) return;
+  const r = rpsMatch.round;
+  if (rpsMatch.rounds[r] || rpsMatch.verifying) return;
+  if (!oppRps || oppRps.key !== rpsMatch.key || oppRps.round !== r || !oppRps.reveal || !oppRps.commit) return;
+  rpsMatch.verifying = true;
+  const ok = (await sha(oppRps.reveal.pick + ':' + oppRps.reveal.salt)) === oppRps.commit;
+  rpsMatch.verifying = false;
+  if (!rpsMatch || rpsMatch.round !== r || rpsMatch.rounds[r]) return;
+  if (!ok){ rpsNote = "An opponent's reveal didn't match their lock-in, so this round wasn't counted."; render(); return; }
+  rpsMatch.rounds[r] = {[myMark]: rpsMatch.myPick, [other(myMark)]: oppRps.reveal.pick};
+  resolveRound();
+}
+function resolveRound(){
+  if (rpsMatch.kind === 'decider' && !rpsMatch.done){
+    const t = tally(rpsMatch.rounds);
+    if (t.X >= 2 || t.O >= 2){ rpsMatch.done = true; finishDecider(t.X >= 2 ? 'X' : 'O'); }
+  }
+  publishPresence(); render();
+}
+function nextRound(){
+  if (!rpsMatch || rpsMatch.done || !rpsMatch.rounds[rpsMatch.round]) return;
+  rpsMatch.round++; rpsMatch.myPick = null; rpsMatch.salt = null; rpsMatch.myCommit = null; rpsMatch.myReveal = null;
+  rpsNote = '';
+  publishPresence(); render(); tryReveal();
+}
+function rpsStatusText(m, cur){
+  if (!m) return '';
+  if (m.done){ const t = tally(m.rounds); return `${t.X >= 2 ? 'X' : 'O'} goes first. Starting the game…`; }
+  if (!m.cpu && !myMark) return 'Spectating: only the two seated players can play.';
+  if (cur){
+    const w = roundWinner(cur);
+    if (!w) return 'Tie. Next round!';
+    const youWon = m.cpu ? w === 'X' : w === myMark;
+    return youWon ? 'You win this round! 🎉' : (m.cpu ? 'The computer wins this round.' : 'Opponent wins this round.');
+  }
+  if (!m.myPick) return 'Pick rock, paper, or scissors.';
+  if (m.cpu) return 'Computer is choosing…';
+  if (!oppLocked()) return 'Locked in. Waiting for opponent…';
+  return 'Both locked in. Revealing…';
+}
+function renderRps(){
+  const m = rpsMatch;
+  $('rpsTitle').textContent = game === 'ttt' ? 'Who goes first?' : 'Rock Paper Scissors';
+  const t = m ? tally(m.rounds) : {X:0,O:0,tie:0};
+  $('rpsScore').textContent = m
+    ? `${m.kind === 'decider' ? 'Best of three' : 'Running score'} · X ${t.X} — O ${t.O}${m.kind === 'free' ? ` · ties ${t.tie}` : ''}`
+    : '';
+  const cur = m && m.rounds[m.round];
+  const mine = m && m.myPick ? EMO[m.myPick] : '❔';
+  let theirs = '❔';
+  if (cur) theirs = EMO[cur[other(myMark || 'X')]];
+  else if (m && m.cpu && m.myPick) theirs = '🔒';
+  else if (oppLocked()) theirs = '🔒';
+  $('handMe').textContent = mine;
+  $('handThem').textContent = theirs;
+  $('handMe').className = 'hand' + (cur ? ' pop' : (m && m.myPick ? ' shake' : ''));
+  $('handThem').className = 'hand' + (cur ? ' pop' : '');
+  const canPick = !!m && !m.done && !m.myPick && !cur && (m.cpu || !!myMark);
+  document.querySelectorAll('.pick').forEach(b => b.disabled = !canPick);
+  $('nextRound').hidden = !(m && cur && !m.done);
+  $('rpsStatus').textContent = rpsStatusText(m, cur) + (rpsNote ? ' ' + rpsNote : '');
+}
+
+// ---------- rendering ----------
+function statusText(){
+  if (st.done){
+    if (!st.winLine.length) return "It's a draw!";
+    const w = st.board[st.winLine[0]];
+    if (mode === 'cpu') return w === 'X' ? 'You win! 🎉' : 'The computer wins this one';
+    return w === myMark ? 'You win! 🎉' : `${w} wins`;
+  }
+  if (mode === 'cpu') return st.turn === 'X' ? 'Your move (X)' : 'Computer is thinking…';
+  if (!myMark) return 'Spectating: both seats are taken.';
+  if (!opponentHere) return `Waiting for a second player. Code: ${roomCode}`;
+  return st.turn === myMark ? 'Your move' : `Waiting for ${st.turn}…`;
+}
+function render(){
+  const inRps = game === 'rps' || (game === 'ttt' && st.phase === 'decider');
+  $('tttView').hidden = inRps;
+  $('rpsView').hidden = !inRps;
+  $('gTtt').className = 'tab' + (game === 'ttt' ? ' on' : '');
+  $('gRps').className = 'tab' + (game === 'rps' ? ' on' : '');
+  if (inRps){ renderRps(); }
+  else {
+    $('scores').textContent = `X ${st.scores.X}  ·  O ${st.scores.O}  ·  Draws ${st.scores.draw}`;
+    const board = $('board');
+    if (!board.children.length){
+      for (let i = 0; i < 9; i++){
+        const b = document.createElement('button');
+        b.onclick = () => play(i);
+        board.appendChild(b);
+      }
+    }
+    [...board.children].forEach((b, i) => {
+      const v = st.board[i];
+      b.textContent = v;
+      b.className = 'cell' + (v ? ' ' + v : '') + (st.winLine.includes(i) ? ' win' : '');
+      b.disabled = !!v || st.done || !myTurn();
+    });
+    $('status').textContent = statusText();
+  }
+  $('who').textContent = mode === 'room' ? `Room "${roomCode}" · you are ${myMark || 'spectating'}`
+                       : mode === 'cpu' ? 'Playing against the computer' : '';
+}
+
+// ---------- room sync (Supabase) ----------
+// The room is one row in game_rooms. Each device writes only its own entry under state.players.
+function writeMine(patch){
+  writeChain = writeChain.then(async () => {
+    const { data, error } = await sb.from('game_rooms').select('state').eq('code', roomCode).single();
+    if (error) { console.error(error); return; }
+    const state = data?.state || {players:{}};
+    const players = {...(state.players || {})};
+    if (patch === null) delete players[myId];
+    else players[myId] = {...(players[myId] || {}), ...patch, ts: Date.now()};
+    const { error: e2 } = await sb.from('game_rooms')
+      .update({state: {...state, players}, updated_at: new Date().toISOString()})
+      .eq('code', roomCode);
+    if (e2) console.error(e2);
+  }).catch(e => console.error(e));
+  return writeChain;
+}
+function publishPresence(){
+  if (mode === 'room') writeMine({name: myName, mark: myMark, ttt: st, rps: rpsPublic()});
+}
+function adoptTtt(s){
+  st = s;
+  if (game === 'ttt' && st.phase === 'decider' && (!rpsMatch || rpsMatch.key !== 't' + st.gen)) startDecider('t' + st.gen);
+}
+function onRealtime(state){
+  if (mode !== 'room') return;
+  const now = Date.now();
+  const list = Object.entries((state && state.players) || {})
+    .filter(([id, p]) => now - (p.ts || 0) < 60000)
+    .map(([id, p]) => ({id, you: id === myId, presence: p}));
+  onPeers(list);
+}
+function onPeers(list){
+  const taken = new Set();
+  opponentHere = false; oppRps = null;
+  for (const p of list){
+    if (p.you) continue;
+    const d = p.presence;
+    if (d.mark){ taken.add(d.mark); if (d.mark !== myMark) opponentHere = true; }
+    if (d.ttt && d.ttt.seq > st.seq) adoptTtt(d.ttt);
+    if (myMark && d.mark === other(myMark)) oppRps = d.rps || null;
+  }
+  // If someone with a smaller id already holds my seat (both joined at once), give it up
+  if (myMark && list.some(p => !p.you && p.presence.mark === myMark && p.id < myId)) myMark = null;
+  if (!myMark){
+    myMark = !taken.has('X') ? 'X' : (!taken.has('O') ? 'O' : null);
+    if (myMark){ publishPresence(); return onPeers(list); }
+  }
+  if (rpsMatch){ tryReveal(); checkOpp(); }
+  render();
+}
+
+// ---------- lobby & navigation ----------
+function showLobby(){ $('lobby').hidden = false; $('game').hidden = true; }
+function showGame(){ $('lobby').hidden = true; $('game').hidden = false; }
+
+async function joinRoom(){
+  const code = ($('code').value.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-')) || 'family';
+  myName = ($('name').value.trim() || 'Player').slice(0, 12);
+  if (!window.supabase){ $('lobbyNote').textContent = "Couldn't load the game server. Check your connection and try again, or play vs the computer."; return; }
+  $('lobbyNote').textContent = 'Connecting…';
+  try {
+    sb = sb || window.supabase.createClient(SB_URL, SB_KEY);
+    await sb.from('game_rooms').upsert({code, state: {players: {}}}, {onConflict: 'code', ignoreDuplicates: true});
+    const { data, error } = await sb.from('game_rooms').select('state').eq('code', code).single();
+    if (error) throw error;
+    roomCode = code; mode = 'room'; myMark = null; game = 'ttt'; rpsMatch = null; oppRps = null;
+    if (chan){ sb.removeChannel(chan); }
+    chan = sb.channel('room-' + code)
+      .on('postgres_changes', {event: '*', schema: 'public', table: 'game_rooms', filter: `code=eq.${code}`},
+          payload => onRealtime(payload.new.state))
+      .subscribe();
+    heartbeat = setInterval(() => { if (mode === 'room') writeMine({}); }, 20000);
+    st = {...fresh(), gen: 1, phase: 'decider', seq: 1};
+    $('invite').textContent = '';
+    try { location.hash = code; } catch (e) {}
+    showGame();
+    startDecider('t1');
+    onRealtime(data.state);
+  } catch (e) {
+    console.error(e);
+    $('lobbyNote').textContent = "Couldn't connect to the game room. Check your connection and try again.";
+  }
+}
+
+function startCpu(){
+  mode = 'cpu'; myMark = 'X'; game = 'ttt'; rpsMatch = null;
+  st = {...fresh(), gen: 1, phase: 'decider', seq: 1};
+  showGame();
+  startDecider('t1');
+}
+
+function leave(){
+  if (mode === 'room'){
+    writeMine(null);
+    if (chan && sb){ sb.removeChannel(chan); chan = null; }
+    if (heartbeat){ clearInterval(heartbeat); heartbeat = null; }
+  }
+  mode = null; myMark = null; opponentHere = false; oppRps = null; rpsMatch = null; game = 'ttt'; rpsNote = '';
+  st = fresh();
+  $('lobbyNote').textContent = 'Everyone types the same room code and joins from their own device. Two players take X and O; anyone else watches. Each game starts with rock, paper, scissors to decide who goes first.';
+  showLobby();
+}
+
+$('joinBtn').onclick = joinRoom;
+$('cpuBtn').onclick = startCpu;
+$('again').onclick = () => { game = 'ttt'; st = newGame(st); startDecider('t' + st.gen); afterChange(); };
+$('leave').onclick = leave;
+$('gTtt').onclick = () => { game = 'ttt'; if (st.phase === 'decider') startDecider('t' + st.gen); else render(); };
+$('gRps').onclick = () => startFree();
+$('nextRound').onclick = nextRound;
+document.querySelectorAll('.pick').forEach(b => b.onclick = () => pickRps(b.dataset.p));
+$('copy').onclick = async () => {
+  const url = location.href.split('#')[0] + '#' + roomCode;
+  $('invite').textContent = url;
+  try { await navigator.clipboard.writeText(url); $('invite').textContent = 'Copied: ' + url; } catch (e) {}
+};
+
+try { const h = decodeURIComponent(location.hash.slice(1)); if (h) $('code').value = h; } catch (e) {}
+</script>
+</body>
+</html>
