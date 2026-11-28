@@ -113,6 +113,7 @@ const other = m => m === 'X' ? 'O' : 'X';
 let st = fresh(), mode = null, myMark = null, roomCode = '', myName = '';
 let sb = null, chan = null, heartbeat = null, writeChain = Promise.resolve();
 let opponentHere = false, oppRps = null, game = 'ttt', rpsMatch = null, rpsNote = '';
+let lastList = [];
 const rand = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2,'0')).join('');
 let myId = null;
 try {
@@ -271,7 +272,7 @@ function rpsStatusText(m, cur){
     const w = roundWinner(cur);
     if (!w) return 'Tie. Next round!';
     const youWon = m.cpu ? w === 'X' : w === myMark;
-    return youWon ? 'You win this round! 🎉' : (m.cpu ? 'The computer wins this round.' : 'Opponent wins this round.');
+    return youWon ? 'You win this round! 🎉' : (m.cpu ? 'The computer wins this round.' : `${seatInfo().names[other(myMark || 'X')] || 'Opponent'} wins this round.`);
   }
   if (!m.myPick) return 'Pick rock, paper, or scissors.';
   if (m.cpu) return 'Computer is choosing…';
@@ -301,6 +302,25 @@ function renderRps(){
   $('rpsStatus').textContent = rpsStatusText(m, cur) + (rpsNote ? ' ' + rpsNote : '');
 }
 
+// Who is in the room, by seat, using the names each device published
+function seatInfo(){
+  const names = {X: null, O: null};
+  let watchers = 0;
+  for (const p of lastList){
+    if (p.you){ if (myMark) names[myMark] = myName; continue; }
+    const d = p.presence;
+    if (d.mark === 'X' || d.mark === 'O') names[d.mark] = d.name || 'Player';
+    else watchers++;
+  }
+  return {names, watchers};
+}
+function roomLine(){
+  const {names, watchers} = seatInfo();
+  const seat = m => names[m] || 'waiting';
+  const you = myMark ? `you are ${myMark}` : 'you are watching';
+  return `Room "${roomCode}" · X: ${seat('X')} · O: ${seat('O')}${watchers ? ` · ${watchers} watching` : ''} · ${you}`;
+}
+
 // ---------- rendering ----------
 function statusText(){
   if (st.done){
@@ -312,7 +332,7 @@ function statusText(){
   if (mode === 'cpu') return st.turn === 'X' ? 'Your move (X)' : 'Computer is thinking…';
   if (!myMark) return 'Spectating: both seats are taken.';
   if (!opponentHere) return `Waiting for a second player. Code: ${roomCode}`;
-  return st.turn === myMark ? 'Your move' : `Waiting for ${st.turn}…`;
+  return st.turn === myMark ? 'Your move' : `Waiting for ${seatInfo().names[st.turn] || st.turn}…`;
 }
 function render(){
   const inRps = game === 'rps' || (game === 'ttt' && st.phase === 'decider');
@@ -339,7 +359,7 @@ function render(){
     });
     $('status').textContent = statusText();
   }
-  $('who').textContent = mode === 'room' ? `Room "${roomCode}" · you are ${myMark || 'spectating'}`
+  $('who').textContent = mode === 'room' ? roomLine()
                        : mode === 'cpu' ? 'Playing against the computer' : '';
 }
 
@@ -376,6 +396,7 @@ function onRealtime(state){
   onPeers(list);
 }
 function onPeers(list){
+  lastList = list;
   const taken = new Set();
   opponentHere = false; oppRps = null;
   for (const p of list){
