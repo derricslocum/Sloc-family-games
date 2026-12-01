@@ -64,6 +64,7 @@ button.ghost{background:transparent;border:1px solid #4a5468}
     <button id="gTtt" class="tab">Tic-Tac-Toe</button>
     <button id="gRps" class="tab">Rock Paper Scissors</button>
     <button id="gMono" class="tab" hidden>Property Tycoon</button>
+    <button id="gUno" class="tab" hidden>UNO</button>
   </div>
 
   <div id="tttView">
@@ -90,6 +91,7 @@ button.ghost{background:transparent;border:1px solid #4a5468}
     <div class="row"><button id="nextRound" class="primary" hidden>Next round</button></div>
   </div>
 
+  <iframe id="unoFrame" hidden title="UNO" style="width:100%;height:78vh;border:0;border-radius:12px;background:#1d2330"></iframe>
   <iframe id="monoFrame" hidden title="Property Tycoon" style="width:100%;height:78vh;border:0;border-radius:12px;background:#1d2330"></iframe>
   <div class="row">
     <button id="copy" class="ghost">Copy invite link</button>
@@ -342,16 +344,19 @@ function statusText(){
   return st.turn === myMark ? 'Your move' : `Waiting for ${seatInfo().names[st.turn] || st.turn}…`;
 }
 function render(){
-  const mono = game === 'mono';
-  const inRps = !mono && (game === 'rps' || (game === 'ttt' && st.phase === 'decider'));
-  $('tttView').hidden = mono || inRps;
-  $('rpsView').hidden = mono || !inRps;
+  const mono = game === 'mono', uno = game === 'uno', frame = mono || uno;
+  const inRps = !frame && (game === 'rps' || (game === 'ttt' && st.phase === 'decider'));
+  $('tttView').hidden = frame || inRps;
+  $('rpsView').hidden = frame || !inRps;
   $('monoFrame').hidden = !mono;
+  $('unoFrame').hidden = !uno;
   $('gTtt').className = 'tab' + (game === 'ttt' ? ' on' : '');
   $('gRps').className = 'tab' + (game === 'rps' ? ' on' : '');
   $('gMono').className = 'tab' + (mono ? ' on' : '');
   $('gMono').hidden = mode !== 'room';
-  if (mono) { /* Property Tycoon runs in the iframe */ }
+  $('gUno').className = 'tab' + (uno ? ' on' : '');
+  $('gUno').hidden = mode !== 'room';
+  if (frame) { /* Property Tycoon and UNO run in their iframes */ }
   else if (inRps){ renderRps(); }
   else {
     $('scores').textContent = `X ${st.scores.X}  ·  O ${st.scores.O}  ·  Draws ${st.scores.draw}`;
@@ -480,6 +485,7 @@ function leave(){
   }
   mode = null; myMark = null; opponentHere = false; oppRps = null; rpsMatch = null; game = 'ttt'; rpsNote = '';
   $('monoFrame').removeAttribute('src');
+  $('unoFrame').removeAttribute('src');
   st = fresh();
   $('lobbyNote').textContent = 'Everyone types the same room code and joins from their own device. Two players take X and O; anyone else watches. Each game starts with rock, paper, scissors to decide who goes first.';
   showLobby();
@@ -491,6 +497,11 @@ $('again').onclick = () => { game = 'ttt'; st = newGame(st); if (st.phase === 'd
 $('leave').onclick = leave;
 $('gTtt').onclick = () => { game = 'ttt'; if (st.phase === 'decider') startDecider('t' + st.gen); else render(); };
 $('gRps').onclick = () => startFree();
+$('gUno').onclick = () => {
+  game = 'uno';
+  if (!$('unoFrame').getAttribute('src')) $('unoFrame').src = 'uno/?embed=1#' + roomCode;
+  render();
+};
 $('gMono').onclick = () => {
   game = 'mono';
   if (!$('monoFrame').getAttribute('src')) $('monoFrame').src = 'monopoly/?embed=1#' + roomCode;

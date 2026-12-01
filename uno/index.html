@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Family UNO</title>
+<style>
+[hidden]{display:none!important}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,sans-serif;margin:0;background:#1d2330;color:#f4f1ea;padding:12px 10px 30px;min-height:100vh}
+h1{font-size:1.4rem;margin:6px 0 10px;text-align:center}
+h2{font-size:1rem;margin:0 0 8px;opacity:.9}
+.panel{background:#2b3446;border-radius:14px;padding:12px;width:100%;max-width:560px;margin:10px auto;display:flex;flex-direction:column;gap:8px}
+label{display:flex;flex-direction:column;gap:4px;font-size:.9rem}
+input{font-size:1rem;padding:9px;border-radius:8px;border:1px solid #4a5468;background:#1d2330;color:#f4f1ea;width:100%}
+button{font-size:.95rem;padding:9px 12px;border-radius:10px;border:none;cursor:pointer;color:#f4f1ea;background:#3c4860}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:#f2b24b;color:#1d2330;font-weight:600}
+button.ghost{background:transparent;border:1px solid #4a5468}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:center}
+.note{font-size:.85rem;opacity:.75;text-align:center}
+#table{display:flex;align-items:center;justify-content:center;gap:18px;padding:10px;background:#1d2330;border-radius:14px}
+.pile{width:70px;height:100px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:1.1rem;border:3px solid #f4f1ea;color:#fff}
+.pile.draw{background:#2b3446}
+.pile.top{font-size:.9rem;text-align:center;padding:4px}
+#colorDot{width:18px;height:18px;border-radius:50%;display:inline-block;vertical-align:middle;border:2px solid #f4f1ea}
+.card{width:58px;height:84px;border-radius:10px;border:2px solid #f4f1ea;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.95rem;color:#fff;text-align:center;padding:2px;line-height:1.1}
+.card.playable{outline:3px solid #f2b24b;cursor:pointer}
+.card:disabled{opacity:.55}
+.hand{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;min-height:100px}
+.c-red{background:#d33d3d}.c-yellow{background:#e0a800;color:#1d2330}.c-green{background:#2f8f4e}.c-blue{background:#2d6cc2}.c-wild{background:linear-gradient(135deg,#d33d3d 0 25%,#e0a800 25% 50%,#2f8f4e 50% 75%,#2d6cc2 75%)}
+.pl{display:flex;align-items:center;gap:8px;padding:6px;border-radius:8px;background:#222a3b;font-size:.9rem}
+.pl.turn{outline:2px solid #f2b24b}
+.pl .dot{width:12px;height:12px;border-radius:50%}
+.pl .info{flex:1}
+.log{font-size:.8rem;max-height:180px;overflow:auto;line-height:1.35}
+.log div{padding:2px 0;border-bottom:1px solid #3a4459}
+.swatches{display:flex;gap:6px;justify-content:center}
+.swatch{width:44px;height:44px;border-radius:50%;border:3px solid #f4f1ea;cursor:pointer}
+.toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#f2b24b;color:#1d2330;padding:10px 14px;border-radius:10px;font-weight:600;max-width:92vw;z-index:9}
+</style>
+</head>
+<body>
+<h1>🃏 Family UNO</h1>
+
+<div id="lobby" class="panel">
+  <label>Your name <input id="name" maxlength="12" placeholder="e.g. Dad"></label>
+  <label>Room code <input id="code" maxlength="20" value="family"></label>
+  <div class="row"><button id="joinBtn" class="primary">Join room</button></div>
+  <div id="lobbyList"></div>
+  <div class="row"><button id="startBtn" class="primary" hidden>Start game</button></div>
+  <p class="note" id="lobbyNote">Up to 6 players. Start when everyone has joined. Play to 500 points.</p>
+</div>
+
+<div id="game" hidden>
+  <div class="panel">
+    <div id="turnText" style="text-align:center;font-size:1.05rem;font-weight:600"></div>
+    <div id="table">
+      <div class="pile draw" id="drawPile"></div>
+      <div class="pile top" id="topCard"></div>
+    </div>
+    <div class="note" id="colorLine"></div>
+    <div class="row" id="actions"></div>
+    <div id="colorPick" class="swatches" hidden></div>
+    <div id="roundBox" class="note"></div>
+  </div>
+
+  <div class="panel"><h2>Your hand</h2><div id="hand" class="hand"></div></div>
+  <div class="panel"><h2>Players</h2><div id="players"></div></div>
+  <div class="panel"><h2>Log</h2><div id="log" class="log"></div></div>
+  <div class="row"><button id="leaveGame" class="ghost">Leave game view</button></div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="rules.js"></script>
+<script>
+const SB_URL = 'https://ghtmzrvuzzxrjedqscpv.supabase.co';
+const SB_KEY = 'sb_publishable_sihRSzQWiR8kAMY0lyOlkg_MvZ3FJKX';
+const U = window.UnoRules;
+const $ = id => document.getElementById(id);
+const COLOR_HEX = {red:'#d33d3d', yellow:'#e0a800', green:'#2f8f4e', blue:'#2d6cc2'};
+const SYMBOLS = {skip:'Skip', reverse:'Reverse', draw2:'+2', wild:'Wild', wild4:'Wild +4'};
+
+let sb = null, chan = null, ROOM = null, state = null, ver = 0, pendingWild = null;
+let myId;
+try { myId = localStorage.getItem('uno-id'); if (!myId){ myId = Math.random().toString(36).slice(2, 14); localStorage.setItem('uno-id', myId); } }
+catch (e) { myId = Math.random().toString(36).slice(2, 14); }
+
+function toast(msg){ const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => t.hidden = true, 3000); }
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function unoOf(st){ return (st && st.uno) || U.create(); }
+function seatOf(st){ return st.players.findIndex(p => p.id === myId); }
+function cardLabel(c){ return c.c === 'wild' ? (SYMBOLS[c.v] || 'Wild') : (/^\d$/.test(c.v) ? c.v : (SYMBOLS[c.v] || c.v)); }
+function cardClass(c){ return c.c === 'wild' ? 'c-wild' : 'c-' + c.c; }
+
+// ---------- sync (same room row as the other games; this game lives under state.uno) ----------
+function setState(st, v){ state = st; ver = v; render(); }
+async function mutate(fn){
+  for (let attempt = 0; attempt < 6; attempt++){
+    const { data, error } = await sb.from('game_rooms').select('state,ver').eq('code', ROOM).single();
+    if (error){ toast('Connection problem. Try again.'); return false; }
+    let next;
+    try { next = fn(unoOf(data.state)); } catch (e) { toast(e.message); return false; }
+    const nv = data.ver + 1;
+    const { data: upd, error: e2 } = await sb.from('game_rooms')
+      .update({state: {...data.state, uno: next}, ver: nv, updated_at: new Date().toISOString()})
+      .eq('code', ROOM).eq('ver', data.ver).select('code');
+    if (e2){ toast('Connection problem. Try again.'); return false; }
+    if (upd && upd.length){ setState(next, nv); return true; }
+  }
+  toast('The room is busy. Try again.');
+  return false;
+}
+function act(action){
+  const seat = state && state.players ? seatOf(state) : -1;
+  if (seat < 0){ toast('You are watching this game'); return; }
+  mutate(st => U.apply(st, seatOf(st), action));
+}
+
+async function joinRoom(){
+  const code = ($('code').value.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-')) || 'family';
+  const myName = ($('name').value.trim() || 'Player').slice(0, 12);
+  try { localStorage.setItem('fg-name', myName); } catch (e) {}
+  if (!window.supabase){ $('lobbyNote').textContent = "Couldn't load the game server. Check your connection."; return; }
+  $('lobbyNote').textContent = 'Connecting…';
+  try {
+    sb = sb || window.supabase.createClient(SB_URL, SB_KEY);
+    ROOM = code;
+    await sb.from('game_rooms').upsert({code: ROOM, state: {players: {}, uno: U.create()}, ver: 0}, {onConflict: 'code', ignoreDuplicates: true});
+    const { data, error } = await sb.from('game_rooms').select('state,ver').eq('code', ROOM).single();
+    if (error) throw error;
+    if (chan) sb.removeChannel(chan);
+    chan = sb.channel('uno-' + ROOM)
+      .on('postgres_changes', {event: '*', schema: 'public', table: 'game_rooms', filter: `code=eq.${ROOM}`},
+          p => setState(unoOf(p.new.state), p.new.ver))
+      .subscribe();
+    setState(unoOf(data.state), data.ver);
+    if (unoOf(data.state).phase === 'lobby') await mutate(st => U.lobbyJoin(st, myId, myName));
+    try { location.hash = code; } catch (e) {}
+  } catch (e) {
+    console.error(e);
+    $('lobbyNote').textContent = "Couldn't connect to the room. Check your connection and try again.";
+  }
+}
+
+// ---------- rendering ----------
+function renderLobby(){
+  const list = state.phase === 'lobby' ? state.lobby : state.players;
+  const inRoom = list.some(p => p.id === myId);
+  $('lobbyList').innerHTML = `<div class="note">${state.phase === 'lobby' ? 'Waiting for players' : 'Game in progress'} (${list.length}/6)</div>` +
+    list.map(p => `<div class="pl"><span class="info">${esc(p.name)}${p.id === myId ? ' (you)' : ''}</span></div>`).join('');
+  $('startBtn').hidden = !(state.phase === 'lobby' && inRoom && list.length >= 2);
+}
+
+function renderGame(){
+  const me = seatOf(state);
+  const myTurn = me >= 0 && state.turn === me && state.phase === 'play' && !state.roundOver;
+  const cur = state.players[state.turn];
+  const top = state.discard[state.discard.length - 1];
+
+  if (state.phase === 'over') $('turnText').textContent = `${state.players[state.winnerOfGame].name} wins the game!`;
+  else if (state.roundOver) $('turnText').textContent = `${state.players[state.roundOver.winner].name} went out and scored ${state.roundOver.points}`;
+  else $('turnText').textContent = myTurn ? 'Your turn' : `${cur.name}'s turn`;
+
+  $('topCard').className = 'pile top card ' + cardClass(top);
+  $('topCard').style.cssText = '';
+  $('topCard').textContent = cardLabel(top);
+  $('drawPile').textContent = `${state.deck.length} left`;
+  $('colorLine').innerHTML = `Current color: <span id="colorDot" style="background:${COLOR_HEX[state.color]}"></span> ${state.color}`;
+
+  // Actions
+  let acts = '';
+  if (state.roundOver && state.phase === 'play') acts = `<button class="primary" id="nextBtn">Next round</button>`;
+  else if (state.phase === 'play' && myTurn){
+    if (state.step === 'turn') acts = `<button id="drawBtn">Draw a card</button>`;
+    else if (state.step === 'drew') acts = `<button id="passBtn">Keep it and pass</button>`;
+  }
+  $('actions').innerHTML = acts;
+  if ($('nextBtn')) $('nextBtn').onclick = () => mutate(st => U.apply(st, 0, {type: 'nextRound'}));
+  if ($('drawBtn')) $('drawBtn').onclick = () => act({type: 'draw'});
+  if ($('passBtn')) $('passBtn').onclick = () => act({type: 'pass'});
+
+  // Round result line
+  $('roundBox').textContent = state.phase === 'over' ? 'Final scores below.' : (state.roundOver ? 'Tap "Next round" to deal again.' : '');
+
+  // Hand
+  const hand = me >= 0 ? state.hands[me] : [];
+  $('hand').innerHTML = hand.map((c, i) => {
+    const playable = myTurn && (state.step === 'turn' || (state.step === 'drew' && i === state.drawn)) && U.canPlay(state, c);
+    return `<button class="card ${cardClass(c)}${playable ? ' playable' : ''}" data-i="${i}" ${playable ? '' : 'disabled'}>${esc(cardLabel(c))}</button>`;
+  }).join('') || '<span class="note">Watching this game</span>';
+  $('hand').querySelectorAll('button[data-i]').forEach(b => b.onclick = () => {
+    const i = +b.dataset.i, card = state.hands[me][i];
+    if (card.c === 'wild'){ pendingWild = i; $('colorPick').hidden = false; $('colorPick').innerHTML = U.COLORS.map(col => `<div class="swatch" data-col="${col}" style="background:${COLOR_HEX[col]}"></div>`).join(''); }
+    else act({type: 'play', idx: i});
+  });
+  $('colorPick').querySelectorAll('[data-col]').forEach(s => s.onclick = () => {
+    if (pendingWild === null) return;
+    const idx = pendingWild; pendingWild = null; $('colorPick').hidden = true;
+    act({type: 'play', idx, color: s.dataset.col});
+  });
+  if (!myTurn || state.step === 'manage') { pendingWild = null; $('colorPick').hidden = true; }
+
+  // Players
+  $('players').innerHTML = state.players.map((p, i) => {
+    const turn = !state.roundOver && state.phase === 'play' && i === state.turn ? ' turn' : '';
+    const flags = [i === me ? 'you' : '', i === state.dealer ? 'dealer' : ''].filter(Boolean).join(' · ');
+    return `<div class="pl${turn}"><span class="dot" style="background:${p.color}"></span><span class="info"><b>${esc(p.name)}</b> ${flags ? '<span class="note">' + flags + '</span>' : ''}<br><span class="note">${state.hands[i].length} card${state.hands[i].length === 1 ? '' : 's'} · ${state.score[i]} points</span></span></div>`;
+  }).join('');
+
+  // Log
+  $('log').innerHTML = state.log.slice(-40).reverse().map(l => `<div>${esc(l)}</div>`).join('');
+}
+
+function render(){
+  if (!ROOM || !state) return;
+  if (state.phase === 'lobby' || !state.players.length){ $('game').hidden = true; $('lobby').hidden = false; renderLobby(); return; }
+  $('lobby').hidden = true; $('game').hidden = false;
+  renderGame();
+}
+
+$('joinBtn').onclick = joinRoom;
+$('startBtn').onclick = () => mutate(st => U.start(st));
+$('leaveGame').onclick = () => { if (chan && sb) sb.removeChannel(chan); chan = null; ROOM = null; state = null; $('game').hidden = true; $('lobby').hidden = false; };
+
+// Embedded inside the family games page: reuse the name and room from there and join straight away
+try { const h = decodeURIComponent(location.hash.slice(1)); if (h) $('code').value = h; } catch (e) {}
+try { $('name').value = localStorage.getItem('fg-name') || ''; } catch (e) {}
+if (new URLSearchParams(location.search).has('embed')){
+  try {
+    if (localStorage.getItem('fg-name')) joinRoom();
+    else $('lobbyNote').textContent = 'Go back to the family games page and join a room first.';
+  } catch (e) {}
+}
+</script>
+</body>
+</html>
