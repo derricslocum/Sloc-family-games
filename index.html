@@ -55,7 +55,7 @@ button.ghost{background:transparent;border:1px solid #4a5468}
   <label>Computer level <select id="level"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard (unbeatable)</option></select></label>
   <button id="joinBtn" class="primary">Join room</button>
   <button id="cpuBtn" class="ghost">Play vs computer</button>
-  <a href="monopoly/" style="display:block;text-align:center;padding:12px;border-radius:10px;background:#f2b24b;color:#1d2330;font-weight:600;text-decoration:none">Play Property Tycoon (Monopoly-style) →</a>
+  <a href="monopoly/" style="display:block;text-align:center;padding:12px;border-radius:10px;background:#f2b24b;color:#1d2330;font-weight:600;text-decoration:none">Play Monopoly →</a>
   <p class="note" id="lobbyNote">Everyone types the same room code and joins from their own device. Two players take X and O; anyone else watches. Each game starts with rock, paper, scissors to decide who goes first.</p>
 </div>
 
@@ -63,7 +63,7 @@ button.ghost{background:transparent;border:1px solid #4a5468}
   <div class="tabs">
     <button id="gTtt" class="tab">Tic-Tac-Toe</button>
     <button id="gRps" class="tab">Rock Paper Scissors</button>
-    <button id="gMono" class="tab" hidden>Property Tycoon</button>
+    <button id="gMono" class="tab" hidden>Monopoly</button>
     <button id="gUno" class="tab" hidden>UNO</button>
   </div>
 
@@ -92,7 +92,7 @@ button.ghost{background:transparent;border:1px solid #4a5468}
   </div>
 
   <iframe id="unoFrame" hidden title="UNO" style="width:100%;height:78vh;border:0;border-radius:12px;background:#1d2330"></iframe>
-  <iframe id="monoFrame" hidden title="Property Tycoon" style="width:100%;height:78vh;border:0;border-radius:12px;background:#1d2330"></iframe>
+  <iframe id="monoFrame" hidden title="Monopoly" style="width:100%;height:78vh;border:0;border-radius:12px;background:#1d2330"></iframe>
   <div class="row">
     <button id="copy" class="ghost">Copy invite link</button>
     <button id="leave" class="ghost">Leave</button>
@@ -356,7 +356,7 @@ function render(){
   $('gMono').hidden = mode !== 'room';
   $('gUno').className = 'tab' + (uno ? ' on' : '');
   $('gUno').hidden = mode !== 'room';
-  if (frame) { /* Property Tycoon and UNO run in their iframes */ }
+  if (frame) { /* Monopoly and UNO run in their iframes */ }
   else if (inRps){ renderRps(); }
   else {
     $('scores').textContent = `X ${st.scores.X}  ·  O ${st.scores.O}  ·  Draws ${st.scores.draw}`;

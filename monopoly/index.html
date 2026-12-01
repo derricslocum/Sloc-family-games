@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Property Tycoon">
+<meta name="apple-mobile-web-app-title" content="Monopoly">
 <meta name="theme-color" content="#1d2330">
-<title>Property Tycoon</title>
+<title>Monopoly</title>
 <style>
 [hidden]{display:none!important}
 *{box-sizing:border-box}
@@ -52,7 +52,7 @@ button.ghost{background:transparent;border:1px solid #4a5468}
 </style>
 </head>
 <body>
-<h1>🎲 Property Tycoon</h1>
+<h1>🎲 Monopoly</h1>
 
 <!-- Lobby -->
 <div id="lobby" class="panel">
@@ -189,7 +189,7 @@ function buildBoard(){
   }
   const center = document.createElement('div');
   center.id = 'center';
-  center.innerHTML = '<div class="big" id="centerTitle">Property Tycoon</div><div id="centerDice"></div><div class="note" id="centerSupply"></div>';
+  center.innerHTML = '<div class="big" id="centerTitle">Monopoly</div><div id="centerDice"></div><div class="note" id="centerSupply"></div>';
   b.appendChild(center);
   boardBuilt = true;
 }
@@ -391,7 +391,7 @@ function render(){
   renderBoard(); renderTurn(); renderPlayers(); renderInspector(); renderMyProps(); renderTrade(); renderLog();
   if (state.phase === 'over' && !winnerShown){
     winnerShown = true;
-    $('winnerText').textContent = `${state.players[state.winner].name} wins Property Tycoon!`;
+    $('winnerText').textContent = `${state.players[state.winner].name} wins Monopoly!`;
     $('winner').hidden = false;
   }
 }

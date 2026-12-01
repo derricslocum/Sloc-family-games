@@ -1,4 +1,4 @@
-/* Property Tycoon: pure rules engine. No DOM, no network.
+/* Monopoly: pure rules engine. No DOM, no network.
    apply(state, seat, action) returns a NEW state or throws Error(message). */
 (function (root) {
   'use strict';
