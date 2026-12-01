@@ -110,6 +110,8 @@ function mySeat(){ return state && state.players ? seatOf(state) : -1; }
 function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
 // ---------- sync ----------
+// Monopoly keeps its game under state.mono, in the same room row the tic-tac-toe page uses
+function monoOf(st){ return (st && st.mono) || R.create(); }
 function setState(st, v){ state = st; ver = v; render(); }
 
 async function mutate(fn){
@@ -117,10 +119,10 @@ async function mutate(fn){
     const { data, error } = await sb.from('game_rooms').select('state,ver').eq('code', ROOM).single();
     if (error){ toast('Connection problem. Try again.'); return false; }
     let next;
-    try { next = fn(data.state); } catch (e) { toast(e.message); return false; }
+    try { next = fn(monoOf(data.state)); } catch (e) { toast(e.message); return false; }
     const nv = data.ver + 1;
     const { data: upd, error: e2 } = await sb.from('game_rooms')
-      .update({state: next, ver: nv, updated_at: new Date().toISOString()})
+      .update({state: {...data.state, mono: next}, ver: nv, updated_at: new Date().toISOString()})
       .eq('code', ROOM).eq('ver', data.ver).select('code');
     if (e2){ toast('Connection problem. Try again.'); return false; }
     if (upd && upd.length){ setState(next, nv); return true; }
@@ -141,16 +143,16 @@ async function joinRoom(){
   $('lobbyNote').textContent = 'Connecting…';
   try {
     sb = sb || window.supabase.createClient(SB_URL, SB_KEY);
-    ROOM = 'mp-' + code;
-    await sb.from('game_rooms').upsert({code: ROOM, state: R.create(), ver: 0}, {onConflict: 'code', ignoreDuplicates: true});
+    ROOM = code;
+    await sb.from('game_rooms').upsert({code: ROOM, state: {players: {}, mono: R.create()}, ver: 0}, {onConflict: 'code', ignoreDuplicates: true});
     const { data, error } = await sb.from('game_rooms').select('state,ver').eq('code', ROOM).single();
     if (error) throw error;
     if (chan) sb.removeChannel(chan);
     chan = sb.channel('mp-' + ROOM)
       .on('postgres_changes', {event: '*', schema: 'public', table: 'game_rooms', filter: `code=eq.${ROOM}`},
-          p => setState(p.new.state, p.new.ver))
+          p => setState(monoOf(p.new.state), p.new.ver))
       .subscribe();
-    setState(data.state, data.ver);
+    setState(monoOf(data.state), data.ver);
     if (data.state.phase === 'lobby') await mutate(st => R.lobbyJoin(st, myId, myName));
     try { location.hash = code; } catch (e) {}
     $('roomInfo').textContent = `Room code: ${code}. Link: ${location.href.split('#')[0]}#${code}`;
