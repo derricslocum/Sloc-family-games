@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Property Tycoon">
+<meta name="theme-color" content="#1d2330">
+<title>Property Tycoon</title>
+<style>
+[hidden]{display:none!important}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,sans-serif;margin:0;background:#1d2330;color:#f4f1ea;display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:env(safe-area-inset-top) 10px 30px}
+h1{font-size:1.5rem;margin:14px 0 6px}
+h2{font-size:1rem;margin:0 0 8px;opacity:.9}
+.panel{background:#2b3446;border-radius:14px;padding:12px;width:min(96vw,560px);display:flex;flex-direction:column;gap:8px;margin-top:10px}
+label{display:flex;flex-direction:column;gap:4px;font-size:.9rem}
+input,select{font-size:1rem;padding:9px;border-radius:8px;border:1px solid #4a5468;background:#1d2330;color:#f4f1ea;width:100%}
+button{font-size:.95rem;padding:9px 12px;border-radius:10px;border:none;cursor:pointer;color:#f4f1ea;background:#3c4860}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:#f2b24b;color:#1d2330;font-weight:600}
+button.danger{background:#8c3b3b}
+button.ghost{background:transparent;border:1px solid #4a5468}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.note{font-size:.85rem;opacity:.75;margin:2px 0}
+#board{display:grid;grid-template-columns:repeat(11,1fr);grid-template-rows:repeat(11,1fr);width:min(96vw,560px);aspect-ratio:1;gap:2px;background:#0f1420;padding:3px;border-radius:10px}
+.sq{background:#2b3446;border-radius:3px;font-size:8px;position:relative;overflow:hidden;padding:2px;display:flex;flex-direction:column;line-height:1.05;cursor:pointer;min-width:0}
+.sq .band{height:7px;margin:-2px -2px 2px;border-radius:2px 2px 0 0}
+.sq .nm{word-break:break-word}
+.sq .own{position:absolute;top:1px;right:2px;width:7px;height:7px;border-radius:50%;border:1px solid #111}
+.sq .hs{font-size:8px;letter-spacing:-1px}
+.sq .tok{position:absolute;bottom:0;left:1px;font-size:11px;line-height:1}
+.sq.mort{opacity:.5}
+.sq.sel{outline:2px solid #f2b24b}
+.sq.pend{outline:2px solid #6fd0c4}
+#center{grid-row:2/11;grid-column:2/11;background:#1d2330;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px;text-align:center;overflow:hidden}
+#center .big{font-size:1.1rem;font-weight:600}
+#dice{font-size:2.2rem;letter-spacing:6px}
+.pl{display:flex;align-items:center;gap:8px;padding:6px;border-radius:8px;background:#222a3b}
+.pl.turn{outline:2px solid #f2b24b}
+.pl .tk{font-size:1.4rem}
+.pl .info{flex:1;font-size:.9rem}
+.pl .money{font-variant-numeric:tabular-nums;font-weight:600}
+.pl.out{opacity:.45}
+.log{font-size:.8rem;max-height:200px;overflow:auto;line-height:1.35}
+.log div{padding:2px 0;border-bottom:1px solid #3a4459}
+.chk{display:flex;align-items:center;gap:6px;font-size:.9rem}
+.chk input{width:auto}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#f2b24b;color:#1d2330;padding:10px 14px;border-radius:10px;font-weight:600;max-width:92vw;z-index:9}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;z-index:10}
+.overlay .card{background:#2b3446;padding:24px;border-radius:14px;text-align:center;max-width:90vw}
+</style>
+</head>
+<body>
+<h1>🎲 Property Tycoon</h1>
+
+<!-- Lobby -->
+<div id="lobby" class="panel">
+  <label>Your name <input id="name" maxlength="12" placeholder="e.g. Dad"></label>
+  <label>Room code <input id="code" maxlength="20" value="family"></label>
+  <button id="joinBtn" class="primary">Join room</button>
+  <div id="lobbyList"></div>
+  <div class="row"><button id="startBtn" class="primary" hidden>Start game</button><button id="leaveLobby" class="ghost" hidden>Leave</button></div>
+  <p class="note" id="lobbyNote">Up to 6 players. Everyone joins from their own device with the same room code. Start when everyone is in.</p>
+</div>
+
+<!-- Game -->
+<div id="game" hidden>
+  <div id="board"></div>
+  <div class="panel" id="turnPanel">
+    <div class="row" style="justify-content:space-between"><div id="turnText" class="big"></div><div id="diceText" class="note"></div></div>
+    <div id="actions" class="row"></div>
+    <div id="debtBox" class="note"></div>
+  </div>
+  <div class="panel"><h2>Players</h2><div id="players"></div></div>
+  <div class="panel" id="inspector" hidden><h2 id="inspTitle"></h2><div id="inspBody" class="note"></div><div id="inspActions" class="row"></div></div>
+  <div class="panel"><h2>Trade</h2><div id="tradeBox"></div></div>
+  <div class="panel"><h2>My properties</h2><div id="myProps" class="row"></div></div>
+  <div class="panel"><h2>Log</h2><div id="log" class="log"></div></div>
+  <div class="row"><button id="leaveGame" class="ghost">Leave game view</button></div>
+  <p class="note" id="roomInfo"></p>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+<div id="winner" class="overlay" hidden><div class="card"><h2 id="winnerText"></h2><button id="closeWinner" class="primary">OK</button></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="rules.js"></script>
+<script>
+const SB_URL = 'https://ghtmzrvuzzxrjedqscpv.supabase.co';
+const SB_KEY = 'sb_publishable_sihRSzQWiR8kAMY0lyOlkg_MvZ3FJKX';
+const R = window.PropertyRules;
+const $ = id => document.getElementById(id);
+const GROUP_HEX = R.COLOR_HEX;
+
+let sb = null, chan = null, ROOM = null, state = null, ver = 0;
+let selected = null, boardBuilt = false, draftPartner = null, winnerShown = false, lastTradeKey = '';
+const draftProps = {}, draftTheirs = {};
+let myId = null;
+try { myId = localStorage.getItem('mp-id'); if (!myId){ myId = Math.random().toString(36).slice(2, 14); localStorage.setItem('mp-id', myId); } }
+catch (e) { myId = Math.random().toString(36).slice(2, 14); }
+let myName = '';
+
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.hidden = true, 3000);
+}
+function seatOf(st){ return st.players.findIndex(p => p.id === myId); }
+function mySeat(){ return state && state.players ? seatOf(state) : -1; }
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+// ---------- sync ----------
+function setState(st, v){ state = st; ver = v; render(); }
+
+async function mutate(fn){
+  for (let attempt = 0; attempt < 6; attempt++){
+    const { data, error } = await sb.from('game_rooms').select('state,ver').eq('code', ROOM).single();
+    if (error){ toast('Connection problem. Try again.'); return false; }
+    let next;
+    try { next = fn(data.state); } catch (e) { toast(e.message); return false; }
+    const nv = data.ver + 1;
+    const { data: upd, error: e2 } = await sb.from('game_rooms')
+      .update({state: next, ver: nv, updated_at: new Date().toISOString()})
+      .eq('code', ROOM).eq('ver', data.ver).select('code');
+    if (e2){ toast('Connection problem. Try again.'); return false; }
+    if (upd && upd.length){ setState(next, nv); return true; }
+  }
+  toast('The room is busy. Try again.');
+  return false;
+}
+function act(action){
+  const seat = mySeat();
+  if (seat < 0){ toast('You are watching this game'); return Promise.resolve(false); }
+  return mutate(st => R.apply(st, seatOf(st), action));
+}
+
+async function joinRoom(){
+  const code = ($('code').value.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-')) || 'family';
+  myName = ($('name').value.trim() || 'Player').slice(0, 12);
+  if (!window.supabase){ $('lobbyNote').textContent = "Couldn't load the game server. Check your connection."; return; }
+  $('lobbyNote').textContent = 'Connecting…';
+  try {
+    sb = sb || window.supabase.createClient(SB_URL, SB_KEY);
+    ROOM = 'mp-' + code;
+    await sb.from('game_rooms').upsert({code: ROOM, state: R.create(), ver: 0}, {onConflict: 'code', ignoreDuplicates: true});
+    const { data, error } = await sb.from('game_rooms').select('state,ver').eq('code', ROOM).single();
+    if (error) throw error;
+    if (chan) sb.removeChannel(chan);
+    chan = sb.channel('mp-' + ROOM)
+      .on('postgres_changes', {event: '*', schema: 'public', table: 'game_rooms', filter: `code=eq.${ROOM}`},
+          p => setState(p.new.state, p.new.ver))
+      .subscribe();
+    setState(data.state, data.ver);
+    if (data.state.phase === 'lobby') await mutate(st => R.lobbyJoin(st, myId, myName));
+    try { location.hash = code; } catch (e) {}
+    $('roomInfo').textContent = `Room code: ${code}. Link: ${location.href.split('#')[0]}#${code}`;
+  } catch (e) {
+    console.error(e);
+    $('lobbyNote').textContent = "Couldn't connect to the room. Check your connection and try again.";
+  }
+}
+async function leaveRoom(){
+  if (!ROOM) return;
+  if (state && state.phase === 'lobby') await mutate(st => R.lobbyLeave(st, myId));
+  if (chan && sb){ sb.removeChannel(chan); chan = null; }
+  ROOM = null; state = null;
+  $('game').hidden = true; $('lobby').hidden = false;
+  $('lobbyNote').textContent = 'Up to 6 players. Everyone joins from their own device with the same room code. Start when everyone is in.';
+}
+
+// ---------- board ----------
+function squareRC(i){
+  if (i <= 10) return {r: 10, c: 10 - i};
+  if (i <= 20) return {r: 10 - (i - 10), c: 0};
+  if (i <= 30) return {r: 0, c: i - 20};
+  return {r: i - 30, c: 10};
+}
+function buildBoard(){
+  const b = $('board');
+  for (let i = 0; i < 40; i++){
+    const {r, c} = squareRC(i);
+    const d = document.createElement('div');
+    d.className = 'sq'; d.dataset.i = i;
+    d.style.gridRow = (r + 1); d.style.gridColumn = (c + 1);
+    d.onclick = () => { selected = i; render(); };
+    b.appendChild(d);
+  }
+  const center = document.createElement('div');
+  center.id = 'center';
+  center.innerHTML = '<div class="big" id="centerTitle">Property Tycoon</div><div id="centerDice"></div><div class="note" id="centerSupply"></div>';
+  b.appendChild(center);
+  boardBuilt = true;
+}
+function renderBoard(){
+  if (!boardBuilt) buildBoard();
+  const sqs = document.querySelectorAll('#board .sq');
+  sqs.forEach((d) => {
+    const i = +d.dataset.i, sq = R.BOARD[i], pr = state.props[i];
+    const band = sq.g ? `<div class="band" style="background:${GROUP_HEX[sq.g]}"></div>` : '';
+    const label = sq.name;
+    let houses = '';
+    if (sq.t === 'prop' && pr.houses > 0) houses = pr.houses === 5 ? '🏨' : '🏠'.repeat(pr.houses);
+    const own = (pr.owner >= 0 && sq.t !== 'go' && isOwnable(i)) ? `<div class="own" style="background:${ownerColor(pr.owner)}"></div>` : '';
+    const toks = state.players.map((p, pi) => (p.pos === i && !p.bankrupt) ? `<span class="tok" title="${esc(p.name)}" style="left:${2 + pi * 0}px">${p.token}</span>` : '').join('');
+    d.className = 'sq' + (pr.mort ? ' mort' : '') + (selected === i ? ' sel' : '') + (state.pendingBuy === i ? ' pend' : '');
+    d.innerHTML = `${band}<div class="nm">${esc(label)}</div><div class="hs">${houses}</div>${own}${toks}`;
+  });
+  $('centerDice').innerHTML = state.dice ? `<div id="dice">${state.dice[0]} · ${state.dice[1]}</div>` : '';
+  $('centerSupply').textContent = `Houses left: ${state.bank.houses} · Hotels left: ${state.bank.hotels}`;
+}
+function isOwnable(i){ return ['prop','rr','util'].includes(R.BOARD[i].t); }
+const OWNER_COLORS = ['#e4572e','#17bebb','#ffc914','#76b041','#a85cf9','#ff8fab'];
+function ownerColor(seat){ return OWNER_COLORS[seat % OWNER_COLORS.length]; }
+
+// ---------- players ----------
+function renderPlayers(){
+  const me = mySeat();
+  $('players').innerHTML = state.players.map((p, i) => {
+    const count = state.props.filter(x => x.owner === i).length;
+    const flags = [p.bankrupt ? 'bankrupt' : '', p.inJail ? 'in jail' : '', i === me ? 'you' : ''].filter(Boolean).join(' · ');
+    const turn = !p.bankrupt && state.phase === 'play' && i === state.turn ? ' turn' : '';
+    return `<div class="pl${turn}${p.bankrupt ? ' out' : ''}">
+      <span class="tk">${p.token}</span>
+      <span class="info"><b style="color:${ownerColor(i)}">${esc(p.name)}</b> ${flags ? `<span class="note">${flags}</span>` : ''}<br><span class="note">${count} propert${count === 1 ? 'y' : 'ies'}${p.jailCards.length ? ` · ${p.jailCards.length} jail card` : ''}</span></span>
+      <span class="money">$${p.money}</span></div>`;
+  }).join('');
+}
+
+// ---------- turn panel and actions ----------
+function renderTurn(){
+  const me = mySeat(), cur = state.players[state.turn];
+  const myTurn = me === state.turn;
+  const actor = state.auction ? state.players[state.auction.active[state.auction.actor]] : null;
+  let text = '';
+  if (state.phase === 'over') text = 'Game over';
+  else if (state.auction) text = `Auction: ${R.BOARD[state.auction.idx].name} — high bid $${state.auction.bid}${state.auction.high>=0 ? ' by ' + state.players[state.auction.high].name : ''}`;
+  else if (state.debt) text = `${state.players[state.debt.from].name} owes $${state.debt.amount}`;
+  else text = myTurn ? `Your turn (${cur.name})` : `${cur.name}'s turn`;
+  $('turnText').textContent = text;
+  $('diceText').textContent = state.dice ? `Last roll: ${state.dice[0]} + ${state.dice[1]}` : '';
+
+  const btn = (label, action, cls = '', enabled = true) => `<button class="${cls}" data-act='${esc(JSON.stringify(action))}' ${enabled ? '' : 'disabled'}>${label}</button>`;
+  let html = '';
+  const amt = state.players[me] ? null : null;
+  if (state.phase === 'lobby') html = '';
+  else if (state.phase === 'over') html = '';
+  else if (state.auction){
+    const mine = actor && me === state.auction.active[state.auction.actor];
+    if (mine){
+      const b = state.auction.bid, money = state.players[me].money;
+      html = [10, 50, 100].map(inc => btn(`Bid $${b + inc}`, {type:'bid', amount: b + inc}, 'primary', b + inc <= money)).join('')
+           + btn('Pass', {type:'passBid'}, 'ghost');
+    } else html = `<span class="note">Waiting for ${esc(actor ? actor.name : '')} to bid or pass</span>`;
+  }
+  else if (state.debt){
+    if (state.debt.from === me){
+      const money = state.players[me].money;
+      html = btn(`Pay $${state.debt.amount}`, {type:'payDebt'}, 'primary', money >= state.debt.amount)
+           + btn('Declare bankruptcy', {type:'bankrupt'}, 'danger')
+           + `<span class="note">Sell houses or mortgage properties below to raise cash.</span>`;
+    } else html = `<span class="note">Waiting for ${esc(state.players[state.debt.from].name)} to raise cash</span>`;
+  }
+  else if (!myTurn) html = me < 0 ? '<span class="note">You are watching</span>' : '';
+  else if (state.step === 'roll') html = btn('Roll dice', {type:'roll'}, 'primary');
+  else if (state.step === 'jail'){
+    const p = state.players[me];
+    html = btn(`Roll for doubles`, {type:'rollJail'}, 'primary')
+         + btn(`Pay $50`, {type:'payJail'}, '', p.money >= 50)
+         + (p.jailCards.length ? btn('Use Get Out of Jail card', {type:'useJailCard'}) : '');
+  }
+  else if (state.step === 'buy'){
+    const sq = R.BOARD[state.pendingBuy];
+    html = btn(`Buy ${esc(sq.name)} for $${sq.price}`, {type:'buy'}, 'primary', state.players[me].money >= sq.price)
+         + btn('Auction it', {type:'decline'}, 'ghost');
+  }
+  else if (state.step === 'manage') html = btn('End turn', {type:'endTurn'}, 'primary');
+  if (state.phase === 'play' && !state.auction && !state.debt && myTurn && state.step !== 'manage') {
+    html += `<span class="note">Build, trade or mortgage any time on your turn.</span>`;
+  }
+  $('actions').innerHTML = html;
+  $('debtBox').textContent = '';
+}
+
+// ---------- inspector ----------
+function renderInspector(){
+  if (selected === null || !isOwnable(selected)){ $('inspector').hidden = true; return; }
+  const sq = R.BOARD[selected], pr = state.props[selected];
+  const me = mySeat();
+  $('inspector').hidden = false;
+  $('inspTitle').textContent = sq.name;
+  const owner = pr.owner >= 0 ? state.players[pr.owner].name : 'Unowned';
+  let body = `Price $${sq.price}${sq.g ? ' · Build cost $' + sq.hc : ''} · Owner: ${esc(owner)}`;
+  if (sq.t === 'prop') body += `<br>Rent: ${sq.rent.map((r, k) => (k === 0 ? '$' + r : (k === 5 ? 'hotel $' : 'h' + k + ' $') + r)).join(' · ')}`;
+  if (pr.mort) body += '<br>Mortgaged';
+  if (sq.t === 'prop' && pr.houses) body += `<br>${pr.houses === 5 ? 'Hotel' : pr.houses + ' house' + (pr.houses > 1 ? 's' : '')}`;
+  $('inspBody').innerHTML = body;
+  let acts = '';
+  if (pr.owner === me && state.phase === 'play' && !state.auction && state.turn === me){
+    if (sq.t === 'prop' && !pr.mort) acts += `<button data-act='${esc(JSON.stringify({type:'build', idx:selected}))}'>Build house</button>`;
+    if (sq.t === 'prop' && pr.houses > 0) acts += `<button data-act='${esc(JSON.stringify({type:'sell', idx:selected}))}'>Sell building</button>`;
+    if (!pr.mort) acts += `<button data-act='${esc(JSON.stringify({type:'mortgage', idx:selected}))}'>Mortgage</button>`;
+    if (pr.mort) acts += `<button data-act='${esc(JSON.stringify({type:'unmortgage', idx:selected}))}'>Lift mortgage</button>`;
+  } else if (pr.owner === me && state.debt && state.debt.from === me){
+    if (sq.t === 'prop' && pr.houses > 0) acts += `<button data-act='${esc(JSON.stringify({type:'sell', idx:selected}))}'>Sell building</button>`;
+    if (!pr.mort) acts += `<button data-act='${esc(JSON.stringify({type:'mortgage', idx:selected}))}'>Mortgage</button>`;
+  }
+  $('inspActions').innerHTML = acts;
+}
+
+// ---------- my properties ----------
+function renderMyProps(){
+  const me = mySeat();
+  if (me < 0){ $('myProps').innerHTML = ''; return; }
+  const list = state.props.map((pr, i) => (pr.owner === me ? i : -1)).filter(i => i >= 0);
+  $('myProps').innerHTML = list.length ? list.map(i => {
+    const sq = R.BOARD[i];
+    return `<button class="ghost" data-sel="${i}" style="border-left:6px solid ${sq.g ? GROUP_HEX[sq.g] : '#999'}">${esc(sq.name)}${state.props[i].mort ? ' (M)' : ''}${state.props[i].houses ? ' · ' + (state.props[i].houses === 5 ? 'hotel' : state.props[i].houses + 'h') : ''}</button>`;
+  }).join('') : '<span class="note">None yet</span>';
+}
+
+// ---------- trade ----------
+function renderTrade(){
+  const me = mySeat();
+  const box = $('tradeBox');
+  if (me < 0){ box.innerHTML = '<span class="note">Watching</span>'; return; }
+  if (state.trade){
+    const t = state.trade;
+    const fmt = o => [`$${o.money}`, ...o.props.map(i => R.BOARD[i].name), o.jail ? o.jail + ' jail card' : ''].filter(x => x && x !== '$0').join(', ') || 'nothing';
+    const from = state.players[t.from].name, to = state.players[t.to].name;
+    let inner = `<div class="note">${esc(from)} offers ${esc(fmt(t.give))} to ${esc(to)} for ${esc(fmt(t.get))}</div><div class="row">`;
+    if (t.to === me) inner += `<button class="primary" data-act='${esc(JSON.stringify({type:'acceptTrade'}))}'>Accept</button><button class="ghost" data-act='${esc(JSON.stringify({type:'declineTrade'}))}'>Decline</button>`;
+    else if (t.from === me) inner += `<button class="ghost" data-act='${esc(JSON.stringify({type:'cancelTrade'}))}'>Cancel offer</button>`;
+    box.innerHTML = inner + '</div>';
+    return;
+  }
+  const others = state.players.map((p, i) => i).filter(i => i !== me && !state.players[i].bankrupt);
+  if (!others.length){ box.innerHTML = '<span class="note">No one to trade with</span>'; lastTradeKey = ''; return; }
+  if (draftPartner === null || !others.includes(draftPartner)) draftPartner = others[0];
+  const mine = state.props.map((pr, i) => (pr.owner === me && pr.houses === 0 ? i : -1)).filter(i => i >= 0);
+  const theirs = state.props.map((pr, i) => (pr.owner === draftPartner && pr.houses === 0 ? i : -1)).filter(i => i >= 0);
+  // Only rebuild the form when its options change, so typing isn't wiped by other players' moves
+  const key = JSON.stringify([others, mine, theirs, draftPartner]);
+  if (key === lastTradeKey && box.children.length) return;
+  lastTradeKey = key;
+  box.innerHTML = `
+    <label>Trade with <select id="tPartner">${others.map(i => `<option value="${i}" ${i === draftPartner ? 'selected' : ''}>${esc(state.players[i].name)}</option>`).join('')}</select></label>
+    <div class="note">You give</div>
+    <div class="row">${mine.map(i => `<label class="chk"><input type="checkbox" data-give="${i}" ${draftProps[i] ? 'checked' : ''}>${esc(R.BOARD[i].name)}</label>`).join('') || '<span class="note">No properties to offer</span>'}</div>
+    <div class="row"><label style="flex:1">Cash $<input type="number" id="tGiveMoney" min="0" value="${draftProps.money || 0}"></label><label style="flex:1">Jail cards<input type="number" id="tGiveJail" min="0" value="${draftProps.jail || 0}"></label></div>
+    <div class="note">You get</div>
+    <div class="row">${theirs.map(i => `<label class="chk"><input type="checkbox" data-get="${i}" ${draftTheirs[i] ? 'checked' : ''}>${esc(R.BOARD[i].name)}</label>`).join('') || '<span class="note">No properties to ask for</span>'}</div>
+    <div class="row"><label style="flex:1">Cash $<input type="number" id="tGetMoney" min="0" value="${draftTheirs.money || 0}"></label><label style="flex:1">Jail cards<input type="number" id="tGetJail" min="0" value="${draftTheirs.jail || 0}"></label></div>
+    <button class="primary" id="sendTrade">Send trade offer</button>`;
+  $('tPartner').onchange = e => { draftPartner = +e.target.value; for (const k in draftTheirs) delete draftTheirs[k]; renderTrade(); };
+  box.querySelectorAll('[data-give]').forEach(el => el.onchange = () => { draftProps[el.dataset.give] = el.checked; });
+  box.querySelectorAll('[data-get]').forEach(el => el.onchange = () => { draftTheirs[el.dataset.get] = el.checked; });
+  $('sendTrade').onclick = () => {
+    const give = {money: +$('tGiveMoney').value || 0, jail: +$('tGiveJail').value || 0, props: mine.filter(i => draftProps[i])};
+    const get = {money: +$('tGetMoney').value || 0, jail: +$('tGetJail').value || 0, props: theirs.filter(i => draftTheirs[i])};
+    act({type: 'proposeTrade', trade: {to: draftPartner, give, get}}).then(ok => {
+      if (ok){ for (const k in draftProps) delete draftProps[k]; for (const k in draftTheirs) delete draftTheirs[k]; lastTradeKey = ''; }
+    });
+  };
+}
+
+// ---------- log ----------
+function renderLog(){
+  $('log').innerHTML = state.log.slice(-40).reverse().map(l => `<div>${esc(l)}</div>`).join('');
+}
+
+// ---------- lobby ----------
+function renderLobby(){
+  const list = state.phase === 'lobby' ? state.lobby : state.players;
+  const inRoom = list.some(p => p.id === myId);
+  $('lobbyList').innerHTML = `<div class="note">${state.phase === 'lobby' ? 'Waiting for players' : 'Game in progress'} (${list.length}/6)</div>` +
+    list.map(p => `<div class="pl"><span class="info">${esc(p.name)}${p.id === myId ? ' (you)' : ''}</span></div>`).join('');
+  $('startBtn').hidden = !(state.phase === 'lobby' && inRoom && list.length >= 2);
+  $('leaveLobby').hidden = !(state.phase === 'lobby' && inRoom);
+}
+
+function render(){
+  if (!ROOM || !state) return;
+  if (state.phase === 'lobby' || !state.players.length){
+    $('game').hidden = true; $('lobby').hidden = false;
+    renderLobby();
+    return;
+  }
+  $('lobby').hidden = true; $('game').hidden = false;
+  renderBoard(); renderTurn(); renderPlayers(); renderInspector(); renderMyProps(); renderTrade(); renderLog();
+  if (state.phase === 'over' && !winnerShown){
+    winnerShown = true;
+    $('winnerText').textContent = `${state.players[state.winner].name} wins Property Tycoon!`;
+    $('winner').hidden = false;
+  }
+}
+
+// ---------- events ----------
+$('joinBtn').onclick = joinRoom;
+$('startBtn').onclick = () => mutate(st => R.start(st));
+$('leaveLobby').onclick = leaveRoom;
+$('leaveGame').onclick = leaveRoom;
+$('closeWinner').onclick = () => $('winner').hidden = true;
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-act]');
+  if (a && !a.disabled){ try { act(JSON.parse(a.dataset.act)); } catch (err) { toast(err.message); } return; }
+  const s = e.target.closest('[data-sel]');
+  if (s){ selected = +s.dataset.sel; render(); }
+});
+try { const h = decodeURIComponent(location.hash.slice(1)); if (h) $('code').value = h; } catch (e) {}
+</script>
+</body>
+</html>
