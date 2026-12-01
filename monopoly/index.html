@@ -407,6 +407,18 @@ document.addEventListener('click', e => {
   if (s){ selected = +s.dataset.sel; render(); }
 });
 try { const h = decodeURIComponent(location.hash.slice(1)); if (h) $('code').value = h; } catch (e) {}
+// Embedded inside the family games page: reuse the name and room from there and join straight away
+if (new URLSearchParams(location.search).has('embed')) {
+  try {
+    const savedName = localStorage.getItem('fg-name');
+    if (savedName) {
+      $('name').value = savedName;
+      joinRoom();
+    } else {
+      $('lobbyNote').textContent = 'Go back to the family games page and join a room first.';
+    }
+  } catch (e) {}
+}
 </script>
 </body>
 </html>

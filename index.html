@@ -63,6 +63,7 @@ button.ghost{background:transparent;border:1px solid #4a5468}
   <div class="tabs">
     <button id="gTtt" class="tab">Tic-Tac-Toe</button>
     <button id="gRps" class="tab">Rock Paper Scissors</button>
+    <button id="gMono" class="tab" hidden>Property Tycoon</button>
   </div>
 
   <div id="tttView">
@@ -89,6 +90,7 @@ button.ghost{background:transparent;border:1px solid #4a5468}
     <div class="row"><button id="nextRound" class="primary" hidden>Next round</button></div>
   </div>
 
+  <iframe id="monoFrame" hidden title="Property Tycoon" style="width:100%;height:78vh;border:0;border-radius:12px;background:#1d2330"></iframe>
   <div class="row">
     <button id="copy" class="ghost">Copy invite link</button>
     <button id="leave" class="ghost">Leave</button>
@@ -340,12 +342,17 @@ function statusText(){
   return st.turn === myMark ? 'Your move' : `Waiting for ${seatInfo().names[st.turn] || st.turn}…`;
 }
 function render(){
-  const inRps = game === 'rps' || (game === 'ttt' && st.phase === 'decider');
-  $('tttView').hidden = inRps;
-  $('rpsView').hidden = !inRps;
+  const mono = game === 'mono';
+  const inRps = !mono && (game === 'rps' || (game === 'ttt' && st.phase === 'decider'));
+  $('tttView').hidden = mono || inRps;
+  $('rpsView').hidden = mono || !inRps;
+  $('monoFrame').hidden = !mono;
   $('gTtt').className = 'tab' + (game === 'ttt' ? ' on' : '');
   $('gRps').className = 'tab' + (game === 'rps' ? ' on' : '');
-  if (inRps){ renderRps(); }
+  $('gMono').className = 'tab' + (mono ? ' on' : '');
+  $('gMono').hidden = mode !== 'room';
+  if (mono) { /* Property Tycoon runs in the iframe */ }
+  else if (inRps){ renderRps(); }
   else {
     $('scores').textContent = `X ${st.scores.X}  ·  O ${st.scores.O}  ·  Draws ${st.scores.draw}`;
     const board = $('board');
@@ -428,6 +435,7 @@ function showGame(){ $('lobby').hidden = true; $('game').hidden = false; }
 async function joinRoom(){
   const code = ($('code').value.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-')) || 'family';
   myName = ($('name').value.trim() || 'Player').slice(0, 12);
+  try { localStorage.setItem('fg-name', myName); } catch (e) {}
   if (!window.supabase){ $('lobbyNote').textContent = "Couldn't load the game server. Check your connection and try again, or play vs the computer."; return; }
   $('lobbyNote').textContent = 'Connecting…';
   try {
@@ -468,6 +476,7 @@ function leave(){
     if (heartbeat){ clearInterval(heartbeat); heartbeat = null; }
   }
   mode = null; myMark = null; opponentHere = false; oppRps = null; rpsMatch = null; game = 'ttt'; rpsNote = '';
+  $('monoFrame').removeAttribute('src');
   st = fresh();
   $('lobbyNote').textContent = 'Everyone types the same room code and joins from their own device. Two players take X and O; anyone else watches. Each game starts with rock, paper, scissors to decide who goes first.';
   showLobby();
@@ -479,6 +488,11 @@ $('again').onclick = () => { game = 'ttt'; st = newGame(st); if (st.phase === 'd
 $('leave').onclick = leave;
 $('gTtt').onclick = () => { game = 'ttt'; if (st.phase === 'decider') startDecider('t' + st.gen); else render(); };
 $('gRps').onclick = () => startFree();
+$('gMono').onclick = () => {
+  game = 'mono';
+  if (!$('monoFrame').getAttribute('src')) $('monoFrame').src = 'monopoly/?embed=1#' + roomCode;
+  render();
+};
 $('nextRound').onclick = nextRound;
 document.querySelectorAll('.pick').forEach(b => b.onclick = () => pickRps(b.dataset.p));
 $('copy').onclick = async () => {
@@ -488,6 +502,7 @@ $('copy').onclick = async () => {
 };
 
 try { const h = decodeURIComponent(location.hash.slice(1)); if (h) $('code').value = h; } catch (e) {}
+try { $('name').value = localStorage.getItem('fg-name') || ''; } catch (e) {}
 </script>
 </body>
 </html>
