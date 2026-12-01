@@ -55,6 +55,7 @@ button.ghost{background:transparent;border:1px solid #4a5468}
   <label>Computer level <select id="level"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard (unbeatable)</option></select></label>
   <button id="joinBtn" class="primary">Join room</button>
   <button id="cpuBtn" class="ghost">Play vs computer</button>
+  <a href="monopoly/" style="display:block;text-align:center;padding:12px;border-radius:10px;background:#f2b24b;color:#1d2330;font-weight:600;text-decoration:none">Play Property Tycoon (Monopoly-style) →</a>
   <p class="note" id="lobbyNote">Everyone types the same room code and joins from their own device. Two players take X and O; anyone else watches. Each game starts with rock, paper, scissors to decide who goes first.</p>
 </div>
 
@@ -140,7 +141,11 @@ function applyMove(s, i, mark){
   if (w) scores[w.mark]++;
   return {...s, board, turn: w ? s.turn : other(mark), seq: s.seq + 1, done: !!w, winLine: w ? w.line : [], scores};
 }
-function newGame(s){ return {...fresh(), gen: s.gen + 1, phase: 'decider', seq: s.seq + 1, scores: s.scores}; }
+// Only the first game uses rock paper scissors. After that the starting player alternates.
+function newGame(s){
+  const nextStarter = s.starter === 'X' ? 'O' : 'X';
+  return {...fresh(nextStarter), gen: s.gen + 1, phase: 'play', seq: s.seq + 1, scores: s.scores};
+}
 function minimax(b, turn, depth){
   const w = winnerOf(b);
   if (w) return w.mark === 'draw' ? 0 : (w.mark === 'O' ? 10 - depth : depth - 10);
@@ -470,7 +475,7 @@ function leave(){
 
 $('joinBtn').onclick = joinRoom;
 $('cpuBtn').onclick = startCpu;
-$('again').onclick = () => { game = 'ttt'; st = newGame(st); startDecider('t' + st.gen); afterChange(); };
+$('again').onclick = () => { game = 'ttt'; st = newGame(st); if (st.phase === 'decider') startDecider('t' + st.gen); if (mode === 'room') publishPresence(); afterChange(); };
 $('leave').onclick = leave;
 $('gTtt').onclick = () => { game = 'ttt'; if (st.phase === 'decider') startDecider('t' + st.gen); else render(); };
 $('gRps').onclick = () => startFree();
