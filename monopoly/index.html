@@ -139,7 +139,11 @@ function act(action){
 async function joinRoom(){
   const code = ($('code').value.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-')) || 'family';
   myName = ($('name').value.trim() || 'Player').slice(0, 12);
-  if (!window.supabase){ $('lobbyNote').textContent = "Couldn't load the game server. Check your connection."; return; }
+  if (!window.supabase){
+    $('lobbyNote').textContent = "Couldn't load the game server. Check your connection.";
+    toast("Couldn't load the game server. Check your connection.");
+    return;
+  }
   $('lobbyNote').textContent = 'Connecting…';
   try {
     sb = sb || window.supabase.createClient(SB_URL, SB_KEY);
@@ -153,12 +157,15 @@ async function joinRoom(){
           p => setState(monoOf(p.new.state), p.new.ver))
       .subscribe();
     setState(monoOf(data.state), data.ver);
-    if (data.state.phase === 'lobby') await mutate(st => R.lobbyJoin(st, myId, myName));
+    if (monoOf(data.state).phase === 'lobby') await mutate(st => R.lobbyJoin(st, myId, myName));
     try { location.hash = code; } catch (e) {}
     $('roomInfo').textContent = `Room code: ${code}. Link: ${location.href.split('#')[0]}#${code}`;
+    $('lobbyNote').textContent = `Joined room ${code}.`;
   } catch (e) {
     console.error(e);
-    $('lobbyNote').textContent = "Couldn't connect to the room. Check your connection and try again.";
+    const msg = "Couldn't connect to the room. Check your connection and try again.";
+    $('lobbyNote').textContent = msg;
+    toast(msg + ' (' + (e && e.message ? e.message : 'unknown error') + ')');
   }
 }
 async function leaveRoom(){
