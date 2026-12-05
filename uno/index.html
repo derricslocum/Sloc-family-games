@@ -154,6 +154,22 @@ function renderLobby(){
   $('startBtn').hidden = !(state.phase === 'lobby' && inRoom && list.length >= 2);
 }
 
+function showColorPicker(){
+  $('colorPick').innerHTML = U.COLORS.map(col => `<button class="swatch" data-col="${col}" style="background:${COLOR_HEX[col]}" aria-label="${col}"></button>`).join('');
+  $('colorPick').hidden = false;
+}
+function hideColorPicker(){ pendingWild = null; $('colorPick').hidden = true; }
+// One delegated handler for the swatches, so they work however often the picker is rebuilt
+$('colorPick').addEventListener('click', e => {
+  const sw = e.target.closest('[data-col]');
+  if (!sw || pendingWild === null) return;
+  const idx = state.hands[seatOf(state)].findIndex(c => c.id === pendingWild);
+  const color = sw.dataset.col;
+  hideColorPicker();
+  if (idx < 0) { toast('That card is no longer in your hand'); return; }
+  act({type: 'play', idx, color});
+});
+
 function renderGame(){
   const me = seatOf(state);
   const myTurn = me >= 0 && state.turn === me && state.phase === 'play' && !state.roundOver;
@@ -193,15 +209,11 @@ function renderGame(){
   }).join('') || '<span class="note">Watching this game</span>';
   $('hand').querySelectorAll('button[data-i]').forEach(b => b.onclick = () => {
     const i = +b.dataset.i, card = state.hands[me][i];
-    if (card.c === 'wild'){ pendingWild = i; $('colorPick').hidden = false; $('colorPick').innerHTML = U.COLORS.map(col => `<div class="swatch" data-col="${col}" style="background:${COLOR_HEX[col]}"></div>`).join(''); }
+    if (card.c === 'wild'){ pendingWild = card.id; showColorPicker(); }
     else act({type: 'play', idx: i});
   });
-  $('colorPick').querySelectorAll('[data-col]').forEach(s => s.onclick = () => {
-    if (pendingWild === null) return;
-    const idx = pendingWild; pendingWild = null; $('colorPick').hidden = true;
-    act({type: 'play', idx, color: s.dataset.col});
-  });
-  if (!myTurn || state.step === 'manage') { pendingWild = null; $('colorPick').hidden = true; }
+  if (!myTurn || state.step === 'manage' || pendingWild === null) hideColorPicker();
+  else if (!$('colorPick').hidden) showColorPicker();
 
   // Players
   $('players').innerHTML = state.players.map((p, i) => {
